@@ -28,7 +28,10 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.format]
-exclude = ["AGENTS.md", "SPEC.md", "ARCH.md", "docs/spike-results.md"]
+exclude = [
+    "AGENTS.md", "SPEC.md", "ARCH.md", "docs/spike-results.md",
+    "docs/AGENTS_updated.md", "docs/SPEC_updated.md", "docs/ARCH_updated.md",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
