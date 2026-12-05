@@ -10,6 +10,7 @@ from pathlib import Path
 from harness import commands
 from harness.config import load_config
 from harness.corpus import load_corpus
+from harness.parse import PARSER_VERSION, parse_database
 from harness.runner.executor import check_canaries
 from harness.storage.db import Database
 
@@ -17,7 +18,7 @@ from harness.storage.db import Database
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harness")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("doctor", "plan", "run", "canary", "probe-noise", "quick"):
+    for name in ("doctor", "plan", "run", "canary", "probe-noise", "quick", "parse"):
         command = sub.add_parser(name)
         command.add_argument(
             "--config",
@@ -29,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--allow-dirty", action="store_true")
         command.add_argument("--no-retry-infra", action="store_true")
         command.add_argument("--strict", action="store_true")
+        command.add_argument("--parser-version", default=PARSER_VERSION)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     try:
@@ -40,7 +42,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"doctor: {'not ready' if errors else 'ready'} ({len(errors)} errors)")
             return int(bool(errors))
         corpus = load_corpus(cfg.paths, args.strict)
-        if args.command == "plan":
+        if args.command == "parse":
+            with Database(cfg.paths.db) as db:
+                count = parse_database(db, {d.id for d in corpus.documents}, args.parser_version)
+            print(f"parse: {count} new parsed rows")
+        elif args.command == "plan":
             print(commands.plan(cfg, corpus))
         elif args.command == "canary":
             if args.model is None:

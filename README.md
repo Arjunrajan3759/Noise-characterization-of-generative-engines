@@ -2,9 +2,9 @@
 
 The harness measures how stable and how accurate a model's cited sources and answers are when the same query is run many times over a fixed, closed, fictional corpus that contains ambiguity. It is a proxy for generative-engine noise. It is not a measurement of real search-grounded engines.
 
-Status: spec 1.0.0-rc2, under construction, milestone M5.
+Status: spec 1.0.0-rc2, under construction, milestone M6.
 
-The current authority documents are [SPEC rc2](docs/SPEC_updated.md), [updated architecture](docs/ARCH_updated.md), and [updated agent instructions](docs/AGENTS_updated.md). The root copies are retained unchanged. Run commands from the repository root.
+The current authority documents are [SPEC rc2](docs/SPEC_updated.md), [updated architecture](docs/ARCH_updated.md), and [updated agent instructions](docs/AGENTS_updated.md). The root copies are retained unchanged. Run commands from the repository root. `uv run harness parse --config PATH --parser-version 1` appends offline parse rows without altering raw outputs. Embedding similarity is reported as skipped unless an explicit pinned local embedder is supplied.
 
 `uv run harness plan --config configs/quick.yaml` prints a deterministic job plan. `uv run harness quick` runs the synthetic fixture demo with append-only resume; its output is synthetic and never results. The parse, analysis, and figure stages are added in M6 and M7. Ordinary `uv run harness run --config PATH` refuses a dirty working tree unless `--allow-dirty` is passed, and records that choice. `uv run harness doctor --config PATH` reports readiness without starting a server.
 
