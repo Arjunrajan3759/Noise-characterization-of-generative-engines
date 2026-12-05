@@ -2,7 +2,11 @@
 
 The harness measures how stable and how accurate a model's cited sources and answers are when the same query is run many times over a fixed, closed, fictional corpus that contains ambiguity. It is a proxy for generative-engine noise. It is not a measurement of real search-grounded engines.
 
-Status: spec 1.0.0-rc1, under construction, milestone M0.
+Status: spec 1.0.0-rc2, under construction, milestone M5.
+
+The current authority documents are [SPEC rc2](docs/SPEC_updated.md), [updated architecture](docs/ARCH_updated.md), and [updated agent instructions](docs/AGENTS_updated.md). The root copies are retained unchanged. Run commands from the repository root.
+
+`uv run harness plan --config configs/quick.yaml` prints a deterministic job plan. `uv run harness quick` runs the synthetic fixture demo with append-only resume; its output is synthetic and never results. The parse, analysis, and figure stages are added in M6 and M7. Ordinary `uv run harness run --config PATH` refuses a dirty working tree unless `--allow-dirty` is passed, and records that choice. `uv run harness doctor --config PATH` reports readiness without starting a server.
 
 ## Setup
 
@@ -40,7 +44,7 @@ uv run ruff format --check .
 
 ## Commands
 
-GNU Make is optional; each target's plain command is shown below. The M5 and M7 stubs print their milestone message and exit with status 1.
+GNU Make is optional; each target's plain command is shown below. Remaining stubs print their milestone message and exit with status 1.
 
 Ruff formatting excludes the protected source documents: `AGENTS.md`, `SPEC.md`, `ARCH.md`, and `docs/spike-results.md`.
 
@@ -49,7 +53,7 @@ Ruff formatting excludes the protected source documents: `AGENTS.md`, `SPEC.md`,
 | `make test` | `uv run pytest` |
 | `make lint` | `uv run ruff check .` followed by `uv run ruff format --check .` |
 | `make format` | `uv run ruff format .` |
-| `make quick` | `uv run python -c "print('not implemented until milestone M5'); raise SystemExit(1)"` |
+| `make quick` | `uv run harness quick` |
 | `make run CONFIG=...` | `uv run python -c "print('not implemented until milestone M5'); raise SystemExit(1)"` |
 | `make analyze` | `uv run python -c "print('not implemented until milestone M7'); raise SystemExit(1)"` |
 | `make figures` | `uv run python -c "print('not implemented until milestone M7'); raise SystemExit(1)"` |

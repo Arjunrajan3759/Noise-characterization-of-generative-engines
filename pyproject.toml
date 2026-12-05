@@ -18,6 +18,9 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
+[project.scripts]
+harness = "harness.cli:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/harness"]
 

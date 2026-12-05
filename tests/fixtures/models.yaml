@@ -1,0 +1,52 @@
+models:
+- id: synthetic/calibration
+  arm: local
+  calibration: true
+  backend: synthetic
+  endpoint: synthetic://demo
+  served_name: synthetic
+  file_sha256: null
+  quant: null
+  num_ctx: 8192
+  prompt_cache: true
+  reasoning: &id001 {}
+  request_overrides: &id002 {}
+  synthetic:
+    stay_probability: 0.9
+    format_fail_rate: 0
+    invalid_doc_rate: 0
+    mean_tokens: 70
+- id: synthetic/steady
+  arm: local
+  calibration: false
+  backend: synthetic
+  endpoint: synthetic://demo
+  served_name: synthetic
+  file_sha256: null
+  quant: null
+  num_ctx: 8192
+  prompt_cache: true
+  reasoning: *id001
+  request_overrides: *id002
+  synthetic:
+    stay_probability: 0.95
+    format_fail_rate: 0.02
+    invalid_doc_rate: 0.01
+    mean_tokens: 110
+- id: synthetic/variable
+  arm: local
+  calibration: false
+  backend: synthetic
+  endpoint: synthetic://demo
+  served_name: synthetic
+  file_sha256: null
+  quant: null
+  num_ctx: 8192
+  prompt_cache: true
+  reasoning: *id001
+  request_overrides: *id002
+  synthetic:
+    stay_probability: 0.55
+    format_fail_rate: 0.05
+    invalid_doc_rate: 0.1
+    mean_tokens: 170

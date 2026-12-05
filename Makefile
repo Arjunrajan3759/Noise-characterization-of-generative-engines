@@ -11,7 +11,7 @@ format:
 	uv run ruff format .
 
 quick:
-	uv run python -c "print('not implemented until milestone M5'); raise SystemExit(1)"
+	uv run harness quick
 
 run:
 	uv run python -c "print('not implemented until milestone M5'); raise SystemExit(1)"
