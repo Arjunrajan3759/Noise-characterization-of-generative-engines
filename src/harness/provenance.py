@@ -96,7 +96,11 @@ def runtime_metadata(model: Model, timeout_s: float) -> dict[str, Any]:
             model.endpoint.rstrip("/") + "/models", timeout=timeout_s, headers=headers
         )
         response.raise_for_status()
-        result["raw"] = response.json()
+        secret = os.environ.get(model.api_key_env) if model.api_key_env else None
+        if secret and secret in response.text:
+            result["metadata_unavailable"] = True
+        else:
+            result["raw"] = response.json()
     except (httpx.HTTPError, ValueError):
         result["metadata_unavailable"] = True
     return result

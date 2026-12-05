@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
 
 def read_text(path: Path) -> str:
@@ -136,6 +136,10 @@ class Paths(Schema):
     exports: Path
     figures: Path
 
+    @field_serializer("*")
+    def portable_path(self, value: Path) -> str:
+        return value.as_posix()
+
 
 class ExperimentConfig(Schema):
     spec_version: str
@@ -152,6 +156,10 @@ class ExperimentConfig(Schema):
     paths: Paths
     demo: bool = False
     models: list[Model] = Field(min_length=1)
+
+    @field_serializer("models_file")
+    def portable_models_path(self, value: Path) -> str:
+        return value.as_posix()
 
     @model_validator(mode="after")
     def validate_experiment(self) -> "ExperimentConfig":

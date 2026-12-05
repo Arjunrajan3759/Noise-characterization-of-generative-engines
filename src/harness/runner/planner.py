@@ -18,7 +18,7 @@ class Job:
 
 def plan_jobs(cfg: ExperimentConfig, corpus: Corpus, queries: list[Query]) -> list[Job]:
     identity = config_hash(cfg)
-    return sorted(
+    jobs = sorted(
         [
             Job(
                 model.id,
@@ -35,3 +35,6 @@ def plan_jobs(cfg: ExperimentConfig, corpus: Corpus, queries: list[Query]) -> li
         ],
         key=lambda job: job.run_key,
     )
+    if len({job.seed for job in jobs}) != len(jobs):
+        raise ValueError("derived seed collision in experiment; refusing to reuse seeds")
+    return jobs

@@ -18,7 +18,18 @@ from harness.storage.db import Database
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harness")
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("doctor", "plan", "run", "canary", "probe-noise", "quick", "parse"):
+    for name in (
+        "doctor",
+        "plan",
+        "run",
+        "canary",
+        "probe-noise",
+        "quick",
+        "parse",
+        "analyze",
+        "figures",
+        "export",
+    ):
         command = sub.add_parser(name)
         command.add_argument(
             "--config",
@@ -31,18 +42,43 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--no-retry-infra", action="store_true")
         command.add_argument("--strict", action="store_true")
         command.add_argument("--parser-version", default=PARSER_VERSION)
+        command.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     try:
         cfg = load_config(args.config)
+        if args.command == "export":
+            from harness.export import export_jsonl
+
+            if args.out is None:
+                raise ValueError("export requires --out")
+            with Database(cfg.paths.db) as db:
+                count = export_jsonl(db, cfg, args.out, args.parser_version)
+            print(f"export: {count} rows")
+            return 0
+        if args.command == "figures":
+            from harness.figures import generate_figures
+
+            paths = generate_figures(cfg)
+            print(f"figures: {len(paths)} PNG files in {cfg.paths.figures}")
+            return 0
         if args.command == "doctor":
             errors = commands.doctor(cfg, args.strict)
             for error in errors:
                 print(error, file=sys.stderr)
+            from harness.provenance import collect_provenance
+
+            print(json.dumps(collect_provenance(True), sort_keys=True))
             print(f"doctor: {'not ready' if errors else 'ready'} ({len(errors)} errors)")
             return int(bool(errors))
         corpus = load_corpus(cfg.paths, args.strict)
-        if args.command == "parse":
+        if args.command == "analyze":
+            from harness.analysis import analyze
+
+            with Database(cfg.paths.db) as db:
+                analyze(db, cfg, corpus, args.parser_version)
+            print(f"analyze: six exports in {cfg.paths.exports}")
+        elif args.command == "parse":
             with Database(cfg.paths.db) as db:
                 count = parse_database(db, {d.id for d in corpus.documents}, args.parser_version)
             print(f"parse: {count} new parsed rows")
@@ -72,7 +108,9 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "probe-noise":
                 with Database(cfg.paths.db) as db:
                     sets: dict[str, set[tuple[str, ...]]] = {}
-                    for row in db.read("runs"):
+                    from harness.config import config_hash
+
+                    for row in db.read("runs", config_hash=config_hash(cfg)):
                         if row["condition"] != "primary" or row["raw_response"] is None:
                             continue
                         try:
@@ -84,6 +122,17 @@ def main(argv: list[str] | None = None) -> int:
                         label = row["model_id"] + "/" + row["query_id"]
                         sets.setdefault(label, set()).add(cited)
                 print(json.dumps({key: len(value) for key, value in sets.items()}, sort_keys=True))
+            if args.command == "quick" and not (
+                result["stopped"] or result["aborted_models"] or result["infra_fail"]
+            ):
+                from harness.analysis import analyze
+                from harness.figures import generate_figures
+
+                with Database(cfg.paths.db) as db:
+                    count = parse_database(db, {d.id for d in corpus.documents})
+                    analyze(db, cfg, corpus)
+                paths = generate_figures(cfg)
+                print(f"SYNTHETIC DATA: {count} new parsed rows; six exports; {len(paths)} figures")
             print(json.dumps(result, sort_keys=True))
             return (
                 130

@@ -21,6 +21,8 @@ class OpenAICompatBackend:
 
     def complete(self, req: ChatRequest) -> ChatResponse:
         secret = os.environ.get(self.model.api_key_env) if self.model.api_key_env else None
+        if self.model.api_key_env and not secret:
+            raise TransportError("other", f"missing environment variable {self.model.api_key_env}")
         headers = {"Authorization": f"Bearer {secret}"} if secret else {}
         body: dict[str, Any] = {
             "model": self.model.served_name,
@@ -59,6 +61,8 @@ class OpenAICompatBackend:
             status = response.status_code
             kind = "http_429" if status == 429 else "http_5xx" if status >= 500 else "other"
             raise TransportError(kind, redact(f"HTTP {status}: {response.text}", secret))
+        if secret and secret in response.text:
+            raise TransportError("other", "provider echoed a credential; response not stored")
         try:
             raw = response.json()
             message = raw["choices"][0]["message"]

@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -141,6 +142,7 @@ def execute(
         identity_key = run_key(identity, *key, retry_round)
         req, template_hash, prompt_hash = make_request(job, corpus, cfg)
         started = utc_now()
+        start_clock = time.perf_counter()
         response: ChatResponse | None = None
         error = None
         inner = backend[job.model_id]
@@ -193,7 +195,11 @@ def execute(
             "prompt_tokens": response.prompt_tokens if response else None,
             "completion_tokens": response.completion_tokens if response else None,
             "reasoning_tokens": response.reasoning_tokens if response else None,
-            "latency_ms": response.latency_ms if response else None,
+            "latency_ms": (
+                response.latency_ms
+                if response
+                else round((time.perf_counter() - start_clock) * 1000)
+            ),
             "attempts": len(attempts),
             "started_utc": started,
             "ended_utc": utc_now(),

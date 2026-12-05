@@ -14,10 +14,12 @@ quick:
 	uv run harness quick
 
 run:
-	uv run python -c "print('not implemented until milestone M5'); raise SystemExit(1)"
+	uv run harness run --config "$(CONFIG)"
 
+analyze: CONFIG ?= configs/experiment.yaml
 analyze:
-	uv run python -c "print('not implemented until milestone M7'); raise SystemExit(1)"
+	uv run harness analyze --config "$(CONFIG)"
 
+figures: CONFIG ?= configs/experiment.yaml
 figures:
-	uv run python -c "print('not implemented until milestone M7'); raise SystemExit(1)"
+	uv run harness figures --config "$(CONFIG)"
