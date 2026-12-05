@@ -3,7 +3,7 @@
 Noise-characterization harness for LLM "generative engines".
 
 ```
-spec_version: 1.0.0-rc1
+spec_version: 1.0.0-rc2
 status: RELEASE CANDIDATE. All decisions are locked. Becomes 1.0.0 when the spec-freeze gate (section 11.2) passes.
 ```
 
@@ -76,7 +76,7 @@ The level that succeeded is stored as `parse_level`. A parsed object must contai
 No other repair is allowed.
 
 ### 3.5 Reasoning handling
-- Where the runtime returns reasoning separately, store it separately and count its tokens.
+- Where the runtime returns reasoning separately, store it separately. Token accounting follows M3.
 - Otherwise strip it using a per-model delimiter configured in YAML and recorded.
 - Thinking is disabled where the model supports it (e.g. Qwen3), and set to the lowest effort where it cannot be disabled
   (e.g. gpt-oss). The setting is recorded per run. Admission check S6 (section 11) confirms the runtime separates reasoning correctly.
@@ -139,6 +139,8 @@ with `base_seed = 20260101` (locked; also `order_seed = 20260102` and `bootstrap
     `canary_inconclusive`, and the flag is reported with the results.
   Canary results are a model-level gate stored in `canaries`, not a run status. The runtime-reported `prompt_tokens` is recorded on
   every run as an additional truncation signal.
+  Canaries are defined in `gold/canaries.yaml`. The corpus validator checks that each canary fact appears only in its target
+  document (the first document for head, the last for tail).
 
 ### 5.5 Execution policy
 | Setting | Local arm | Hosted arm |
@@ -199,23 +201,34 @@ Supporting: per-run source precision, recall, and F1 of the cited set against th
 An empty cited set scores precision 0, recall 0, F1 0 (every v1.0.0 query has a non-empty gold set).
 
 **M3. Generated tokens per run (x-axis).**
-`G = mean (completion_tokens + reasoning_tokens)`. The prompt is a fixed corpus by design, so prompt tokens are reported
-separately (`prompt_tokens`) and excluded from `G`. Reasoning tokens are included.
+`G = mean(completion_tokens)` as reported by the backend, where `completion_tokens` counts every generated token including any
+reasoning tokens (the OpenAI-compatible convention). `reasoning_tokens`, when the backend reports a breakdown, is stored for
+information; it is a subset of `completion_tokens` and is never added to it. The prompt is a fixed corpus by design, so
+`prompt_tokens` is reported separately and excluded from `G`. Check S6 verifies the convention per backend.
 
 **Supporting metrics**
-- **M4. Pairwise Jaccard:** mean Jaccard similarity of cited sets over all run pairs per query, then mean over queries.
-- **M5. Rank-biased overlap:** RBO (`p = 0.9`) on ordered cited lists, over run pairs.
+- **M4. Pairwise Jaccard:** mean Jaccard similarity of cited sets over all pairs of **parsed** runs (status `ok` or `invalid_doc_id`)
+  per query, then mean over queries. Two empty sets have Jaccard 1.0. A query with fewer than 2 parsed runs is excluded and the
+  exclusion count is reported.
+- **M5. Rank-biased overlap:** truncated RBO with `p = 0.9` on ordered cited lists, over pairs of parsed runs, then mean per query
+  and over queries. For lists `a` and `b` with `d = max(len(a), len(b))`: `A_k = |a[:k] ∩ b[:k]| / k` and
+  `RBO = (1 - p) * sum_{k=1..d} p^(k-1) * A_k`. Two empty lists score 1.0; one empty list scores 0.0.
 - **M6. Answer similarity:** mean pairwise cosine similarity of answer embeddings
-  (`sentence-transformers/all-MiniLM-L6-v2`, pinned revision; CPU). Skipped if the optional embedding extra is not installed.
+  (`sentence-transformers/all-MiniLM-L6-v2`, pinned revision; CPU), over parsed runs per query, then mean over queries.
+  Skipped, and reported as skipped, if the optional embedding extra is not installed.
 - **M7. Format compliance:** share of runs per status, plus the distribution of `parse_level`.
 - **M8. Invalid doc-ID rate:** share of runs with status `invalid_doc_id`.
 - **M9. Availability (hosted arm):** share of attempted runs that are not `infra_fail`.
 - **M10. Between-query share of variance (ICC(1)):** one-way random-effects ANOVA on `x_qr = Jaccard(cited set of run r, S*_q)`
-  with queries as groups. Interprets whether noise is a property of the model or of the query.
+  with queries as groups, using unequal-group-size ICC(1): `ICC = (MSB - MSW) / (MSB + (k0 - 1) * MSW)` where `k0` is the adjusted mean
+  group size `(N - sum(n_g^2)/N) / (G - 1)`. Undefined cases (fewer than 2 groups, or `MSB + (k0-1)*MSW = 0`) are reported as `null`.
+  Interprets whether noise is a property of the model or of the query.
 - **M11. Consistency by query class:** `C` computed separately for U, D, and C queries.
-- **M12. Speed (local arm):** seconds per run and generated tokens per second. Not comparable across arms.
+- **M12. Speed (local arm):** mean of `latency_ms / 1000` per run, and mean of `completion_tokens / latency seconds` per run. Latency
+  includes prompt processing (reduced by prompt caching). Not comparable across arms.
 - **M13. Noise floor (`floor` condition):** (a) share of `floor` runs whose answer text differs from the modal answer text
-  for that query; (b) share whose cited set differs from the modal set.
+  for that query; (b) share whose cited set differs from the modal set. Both are computed over parsed runs, with answer text compared
+  exactly after trimming whitespace, and averaged over queries.
 
 Deferred (not in v1.0.0): position bias via shuffled document order; grammar-constrained decoding; additional corpora.
 
@@ -263,7 +276,7 @@ Measured results are data, not spec. They are recorded in `docs/spike-results.md
 | S3 | Noise presence | At least 3 of 12 queries show 2 or more distinct cited sets in 20 primary runs (section 4) | Corpus, on the calibration model |
 | S4 | Determinism at `floor` | Record whether two identical `floor` requests produce identical output. Either result is acceptable but must be documented | Per backend |
 | S5 | Format compliance probe | Record the share of valid JSON in 10 probe runs. 0 of 10 flags the model `protocol_incompatible`; it is still reported, not dropped | Per model |
-| S6 | Reasoning separation | Reasoning text never appears in `answer`, and reasoning tokens are counted. A failure must be fixed in config or runtime; if it cannot be, the model is replaced under section 5.7 | Per model |
+| S6 | Reasoning separation | Reasoning text never appears in `answer`, and `completion_tokens` is confirmed to include reasoning tokens (so `G` is not double-counted). A failure must be fixed in config or runtime; if it cannot be, the model is replaced under section 5.7 | Per model |
 | S7 | Seed honored | Record whether a changed seed changes output at T > 0 (`seed_honored`) | Per backend |
 | S8 | Prompt-cache equivalence | Compare cached and uncached `floor` outputs on 5 probe queries. If they differ, caching stays on and the difference is reported in the limitations | Per backend |
 
@@ -300,6 +313,7 @@ Then bump `spec_version` to `1.0.0` and create the git tag `spec-1.0.0`.
 |---|---|---|---|
 | 2026-12-05 | 0.1.0-draft | Initial draft | |
 | 2026-12-05 | 1.0.0-rc1 | Locked all default decisions; split section 11 into freeze, corpus-acceptance, and admission gates; moved measured results to `docs/spike-results.md`; added head and tail canaries; fixed the calibration model's reporting status; clarified undefined cases in M1 and M2; added Appendix A | Author asked to finalize. Defaults accepted as written. Review found that results cannot live in a frozen spec, that S3 is a corpus check rather than a spec check, and that a single canary confounds truncation with model weakness |
+| 2026-12-05 | 1.0.0-rc2 | Fixed M3 so reasoning tokens are not double-counted; pinned formulas for M4, M5, M10, M12, M13; defined canary file; no change to measured quantities beyond M3 | Pre-implementation review found a double-counting risk and under-specified formulas that an implementer would otherwise guess |
 
 ## 13. Publication commitments
 

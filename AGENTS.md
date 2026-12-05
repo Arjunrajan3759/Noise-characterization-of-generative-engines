@@ -59,6 +59,19 @@ The goal is a harness that strangers can clone and reproduce. Reproducibility be
   OpenAI-compatible endpoints by changing only config.
 - Type hints everywhere. Format and lint with ruff. Small functions. No clever abstractions.
 
+## Cross-platform
+- The author develops on Windows (PowerShell). Others may use Linux or macOS. Everything must work on all three.
+- Use `uv` for environments and `uv run` for commands. Pin Python 3.12 in `.python-version`.
+- `make` is optional on Windows. Makefile recipes must be thin wrappers around plain `uv run ...` commands with no bash-only syntax,
+  and the README must list the plain command next to every make target. If `make` is unavailable, run the equivalent `uv run`
+  command, say so, and show its output.
+- Read and write every text file as UTF-8 with an explicit `encoding="utf-8"`.
+- Normalize line endings to `\n` when loading corpus, queries, gold, and templates, so prompt hashes are identical on every OS.
+  `.gitattributes` enforces LF in the repo.
+- Use `pathlib`. Never hard-code path separators.
+- If a dependency install or network call is blocked by your sandbox, stop and tell the author the exact command to run.
+  Do not work around the sandbox.
+
 ## Testing and commands
 - Use pytest. Required unit tests: URL/doc-ID canonicalizer, output parser, every metric (with hand-computed expected values),
   the bootstrap (on synthetic data with a known answer), and runner resume behavior.

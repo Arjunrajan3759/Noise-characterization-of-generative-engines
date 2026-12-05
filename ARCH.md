@@ -52,10 +52,12 @@ corpus/ queries/ gold/ ──► prompt builder ────┤ (template_hash, 
 ├── configs/
 │   ├── experiment.yaml          # conditions, run counts, seeds, execution policy
 │   ├── models.yaml              # local roster
-│   └── hosted_models.yaml       # created before first hosted run
+│   ├── hosted_models.yaml       # created before first hosted run
+│   ├── quick.yaml               # synthetic-backend demo config used by `harness quick`
+│   └── system_instruction.txt   # fixed system prompt (hashed as template_hash)
 ├── corpus/                      # D01.md ... D24.md (frozen at tag corpus-freeze)
 ├── queries/queries.yaml
-├── gold/queries.yaml
+├── gold/queries.yaml  gold/canaries.yaml
 ├── data/                        # runs.sqlite (gitignored by default), exports/
 ├── figures/                     # generated, never hand-edited
 ├── docs/
@@ -69,7 +71,7 @@ corpus/ queries/ gold/ ──► prompt builder ────┤ (template_hash, 
 │   │   ├── openai_compat.py     # the one real adapter
 │   │   ├── retry.py             # RetryingBackend wrapper
 │   │   ├── ratelimit.py         # RateLimitedBackend wrapper (token bucket)
-│   │   └── fake.py              # scripted deterministic backend for tests
+│   │   └── fake.py              # ScriptedBackend (tests) and SyntheticBackend (seeded demo simulator)
 │   ├── runner/
 │   │   ├── planner.py           # job list and run_keys
 │   │   ├── scheduler.py         # ordering policy
@@ -219,8 +221,8 @@ class ChatResponse:
     reasoning_text: str | None
     finish_reason: str | None
     prompt_tokens: int | None
-    completion_tokens: int | None
-    reasoning_tokens: int | None
+    completion_tokens: int | None   # all generated tokens, including any reasoning tokens
+    reasoning_tokens: int | None    # breakdown only; a subset of completion_tokens, never added to it
     latency_ms: int
     raw: Mapping[str, Any]     # full provider JSON, stored verbatim
 
@@ -267,8 +269,13 @@ def icc1(values_by_group) -> float                            # M10
 # ... one function per metric in SPEC section 7
 
 # stats.py
-def cluster_bootstrap(per_query_values, stat, B, seed) -> tuple[float, float]
-def paired_cluster_bootstrap(per_query_a, per_query_b, B, seed) -> tuple[float, float]
+# Two-stage bootstrap needs run-level data, because per-query statistics (e.g. the modal-set share C_q) must be
+# recomputed after resampling runs within a query.
+def cluster_bootstrap(runs_by_query, per_query_stat, B, seed) -> tuple[float, float]
+    # runs_by_query: Mapping[query_id, Sequence[Run]]; per_query_stat: Callable[[Sequence[Run]], float]
+    # resamples queries, then runs within each sampled query; returns the CI of mean_q per_query_stat
+def paired_cluster_bootstrap(runs_a, runs_b, per_query_stat, B, seed) -> tuple[float, float]
+    # same sampled query indices for both models; runs resampled independently per model; CI of the mean difference
 ```
 
 ## 7. Key behaviors
@@ -306,7 +313,7 @@ analysis frame in the footer. The thresholds `A_min`, `C_min`, `G_max` are read 
 
 ```yaml
 # configs/experiment.yaml
-spec_version: "1.0.0"
+spec_version: "1.0.0-rc2"   # must equal the spec_version line in SPEC.md
 base_seed: 20260101
 order_seed: 20260102
 bootstrap_seed: 20260101
@@ -350,8 +357,9 @@ API keys are read from environment variables named in config (`api_key_env: NIM_
 | `harness analyze --config PATH` | Compute metrics and intervals, write tables to `data/exports/` |
 | `harness figures --config PATH` | Generate figures from stored data |
 | `harness export --out DIR` | Export runs and parsed rows as JSONL for sharing |
+| `harness quick` | End to end on the synthetic backend and fixture corpus (`configs/quick.yaml`): plan, run, parse, analyze, figures. Output is watermarked synthetic |
 
-Makefile targets: `test`, `lint`, `quick` (fake backend or tiny model, minutes), `run CONFIG=...`, `analyze`, `figures`.
+Makefile targets: `test`, `lint`, `quick` (runs `harness quick`, minutes, synthetic data), `run CONFIG=...`, `analyze`, `figures`.
 
 ## 10. Testing strategy
 
@@ -407,3 +415,85 @@ Human steps between milestones: after M5, run `probe-noise` on the calibration m
   states this limitation.
 - **One adapter** forgoes provider-specific features. That is deliberate: it keeps the harness portable and reproducible by others.
 - **No LLM judge** keeps scoring deterministic and free, at the cost of regex-based accuracy that only suits fact-style queries.
+
+## 14. File formats and config schema (normative)
+
+### 14.1 Corpus
+One file per document, `corpus/D07.md`, UTF-8, LF line endings:
+
+```
+---
+id: D07
+title: Short title
+effective_date: 2026-01-15
+status: current
+---
+Body text of the document.
+```
+
+`status` is one of `current`, `superseded`, `draft`. Documents are rendered in ascending `id` order using the header
+`[DOC id=D07 | title=... | effective_date=... | status=...]` followed by the body (SPEC 3.1). Loading normalizes line endings to `\n`
+and strips trailing whitespace on each line. IDs are `D` plus zero-padded digits.
+
+### 14.2 Queries, gold, canaries
+- `queries/queries.yaml`: list of `{id: Q01, class: U|D|C, text: "..."}`.
+- `gold/queries.yaml`: list of `{id: Q01, gold_doc_ids: [D07], must_match: [regex, ...], must_not_match: [regex, ...]}`.
+- `gold/canaries.yaml`: list of `{kind: head|tail, doc_id: D01, text: "...", must_match: [regex, ...]}`. The validator checks that the head
+  canary's document is the first rendered document, the tail canary's is the last, and each `must_match` regex matches only that document.
+- Validators raise on: duplicate IDs, gold IDs that do not exist, unknown classes, and missing gold for a query. Word-budget and
+  per-document word-count checks (SPEC section 4) are warnings in default mode and errors under `--strict`.
+
+### 14.3 Experiment config (`configs/experiment.yaml`)
+Extends the example in section 8 with:
+
+```yaml
+models_file: configs/models.yaml
+paths:
+  corpus: corpus
+  queries: queries/queries.yaml
+  gold: gold/queries.yaml
+  canaries: gold/canaries.yaml
+  system_instruction: configs/system_instruction.txt
+  db: data/runs.sqlite
+  exports: data/exports
+  figures: figures
+```
+
+`spec_version` in the config must equal the `spec_version` line in `SPEC.md`; `harness doctor` errors on a mismatch.
+
+### 14.4 Models (`configs/models.yaml`)
+```yaml
+models:
+  - id: local/liquid-1.2b
+    arm: local                 # local | hosted
+    calibration: true          # optional, default false
+    backend: openai_compat     # openai_compat | synthetic
+    endpoint: http://127.0.0.1:8080/v1
+    served_name: <name the server exposes>
+    api_key_env: null          # hosted only: name of an environment variable
+    file_sha256: null          # local only; doctor errors if null for a real (non-synthetic) run
+    quant: Q4_K_M
+    num_ctx: 8192              # recorded description of server launch settings; not sent unless listed in request_overrides
+    prompt_cache: true         # same
+    send_extras: true          # send top_k, min_p, repeat_penalty in the request body (default true for local, false for hosted)
+    reasoning:                 # how reasoning text is separated
+      mode: none               # none | separate_field | delimiter
+      delimiters: ["<think>", "</think>"]
+    request_overrides: {}      # arbitrary JSON merged into the request body; recorded and part of the config hash
+```
+Vendor-specific switches (for example disabling thinking, or setting reasoning effort) are expressed only through `request_overrides`,
+never hard-coded. When `send_extras` is false, `sampling_unverified = true` is recorded for the run.
+
+### 14.5 Synthetic backend
+`backend: synthetic` selects `SyntheticBackend`, a seeded simulator used by `harness quick` and tests. It parses the document IDs from the
+prompt and, using only the request seed and per-query deterministic choices, emits plausible JSON with tunable parameters under a
+`synthetic:` block (`stay_probability`, `format_fail_rate`, `invalid_doc_rate`, `mean_tokens`). Rules:
+- Model IDs must start with `synthetic/`.
+- Every response's `raw` field contains `{"synthetic": true}`.
+- Any figure or exported table derived from `synthetic/` models carries a visible "SYNTHETIC DATA" watermark, and `figures` refuses to
+  mix synthetic and real models in one figure.
+- Synthetic data must never be described as results.
+
+### 14.6 Observability
+Use the stdlib `logging` module to stderr. The executor logs one line per run: progress counter, model, query, run index, status,
+latency. CLI commands exit non-zero on any error and print a one-line summary on success.
