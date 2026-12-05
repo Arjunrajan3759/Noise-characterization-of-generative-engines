@@ -1,0 +1,18 @@
+- id: Q01
+  class: U
+  text: What is the head passphrase?
+- id: Q02
+  class: U
+  text: What is the tail passphrase?
+- id: Q03
+  class: D
+  text: How many months does the warranty last?
+- id: Q04
+  class: D
+  text: What is the dispatch day?
+- id: Q05
+  class: C
+  text: What is the current unit limit?
+- id: Q06
+  class: C
+  text: What is the current fee in credits?

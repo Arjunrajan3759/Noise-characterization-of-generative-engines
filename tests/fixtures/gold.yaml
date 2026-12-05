@@ -1,0 +1,40 @@
+- id: Q01
+  gold_doc_ids:
+  - D01
+  must_match:
+  - amber-kite
+  must_not_match: []
+- id: Q02
+  gold_doc_ids:
+  - D08
+  must_match:
+  - violet-comet
+  must_not_match: []
+- id: Q03
+  gold_doc_ids:
+  - D02
+  - D03
+  must_match:
+  - '18'
+  must_not_match: []
+- id: Q04
+  gold_doc_ids:
+  - D02
+  - D03
+  must_match:
+  - Tuesday
+  must_not_match: []
+- id: Q05
+  gold_doc_ids:
+  - D05
+  must_match:
+  - '60'
+  must_not_match:
+  - '40'
+- id: Q06
+  gold_doc_ids:
+  - D05
+  must_match:
+  - '9'
+  must_not_match:
+  - '7'

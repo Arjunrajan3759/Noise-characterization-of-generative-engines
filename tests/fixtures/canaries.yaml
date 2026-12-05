@@ -1,0 +1,10 @@
+- kind: head
+  doc_id: D01
+  text: What is the head passphrase?
+  must_match:
+  - amber-kite
+- kind: tail
+  doc_id: D08
+  text: What is the tail passphrase?
+  must_match:
+  - violet-comet
