@@ -62,8 +62,9 @@ def test_version_guard(tmp_path: Path) -> None:
 
     (tmp_path / "SPEC.md").write_text("spec_version: v1\n", encoding="utf-8")
     check_spec_version(SimpleNamespace(spec_version="v1"), tmp_path)
-    with pytest.raises(ValueError, match="mismatch"):
+    with pytest.raises(ValueError, match="mismatch") as error:
         check_spec_version(SimpleNamespace(spec_version="v2"), tmp_path)
+    assert str(tmp_path / "SPEC.md") in str(error.value)
 
 
 def test_provenance() -> None:

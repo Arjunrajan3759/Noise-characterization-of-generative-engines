@@ -172,10 +172,16 @@ class ExperimentConfig(Schema):
 
 
 def load_config(path: Path | str) -> ExperimentConfig:
-    data = yaml.safe_load(read_text(Path(path)))
+    path = Path(path).resolve()
+    if not path.is_file():
+        raise ValueError(f"config file not found: {path}")
+    data = yaml.safe_load(read_text(path))
     if "models" in data:
         raise ValueError("models must come from models_file")
-    models = Models.model_validate(yaml.safe_load(read_text(Path(data["models_file"]))))
+    models_path = Path(data["models_file"]).resolve()
+    if not models_path.is_file():
+        raise ValueError(f"config file not found: {models_path}")
+    models = Models.model_validate(yaml.safe_load(read_text(models_path)))
     return ExperimentConfig.model_validate({**data, "models": models.models})
 
 
@@ -199,8 +205,7 @@ def run_key(
 
 
 def check_spec_version(cfg: ExperimentConfig, root: Path = Path(".")) -> None:
-    updated = root / "docs" / "SPEC_updated.md"
-    source = updated if updated.exists() else root / "SPEC.md"
+    source = root / "SPEC.md"
     match = re.search(r"^spec_version:\s*(\S+)", read_text(source), re.MULTILINE)
     if match is None or cfg.spec_version != match.group(1):
         raise ValueError(f"spec_version mismatch with {source}")

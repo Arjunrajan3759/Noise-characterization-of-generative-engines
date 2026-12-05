@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -15,7 +16,29 @@ from harness.runner.executor import check_canaries
 from harness.storage.db import Database
 
 
+def find_repo_root(start: Path) -> Path:
+    start = start.resolve()
+    for candidate in (start, *start.parents):
+        if (candidate / "pyproject.toml").is_file() and (candidate / "src" / "harness").is_dir():
+            return candidate
+    raise ValueError(f"repository root not found from {start}")
+
+
 def main(argv: list[str] | None = None) -> int:
+    original_directory = Path.cwd()
+    try:
+        root = find_repo_root(original_directory)
+    except ValueError as exc:
+        print(f"harness: {exc}", file=sys.stderr)
+        return 1
+    try:
+        os.chdir(root)
+        return run_cli(argv)
+    finally:
+        os.chdir(original_directory)
+
+
+def run_cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="harness")
     sub = parser.add_subparsers(dest="command", required=True)
     for name in (

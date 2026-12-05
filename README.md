@@ -6,11 +6,11 @@ Status: spec 1.0.0-rc2, milestones M0 through M7 implemented; real data authorin
 
 ## Authority
 
-The author supplied the current documents as [SPEC rc2](docs/SPEC_updated.md), [architecture](docs/ARCH_updated.md), and [agent instructions](docs/AGENTS_updated.md). These govern the implementation, including the spec-version guard. The older [SPEC.md](SPEC.md), [ARCH.md](ARCH.md), and [AGENTS.md](AGENTS.md) are preserved unchanged. See [implementation decisions](docs/DECISIONS.md) and [spike records](docs/spike-results.md).
+The root [SPEC.md](SPEC.md), [ARCH.md](ARCH.md), and [AGENTS.md](AGENTS.md) (rc2) govern the implementation, including the spec-version guard. See [implementation decisions](docs/DECISIONS.md) and [spike records](docs/spike-results.md).
 
 ## Setup
 
-Install uv and run all commands from the repository root. Python 3.12 is pinned in `.python-version`; `uv sync` installs the package in editable mode and the locked runtime and development dependencies. Environment activation is unnecessary with `uv run`.
+Install uv and run setup commands from the repository root. Harness commands work from any repository subdirectory: the CLI walks upward to the first directory containing `pyproject.toml` and `src/harness`, and resolves default and relative config paths against that root. Absolute config paths are accepted; paths inside configs remain relative to the repository root. A missing root or config file produces a one-line error naming the path. Python 3.12 is pinned in `.python-version`; `uv sync` installs the package in editable mode and the locked runtime and development dependencies. Environment activation is unnecessary with `uv run`.
 
 Windows PowerShell:
 
