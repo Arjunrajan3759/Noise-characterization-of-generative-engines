@@ -1,0 +1,55 @@
+# SMOKE TEST ONLY: one real local model (Liquid) against the tiny FIXTURE corpus.
+# Purpose: check that the harness works end to end with a real model server.
+# Output from this config is NOT experimental data and must never be published as results.
+spec_version: 1.0.0-rc2
+demo: false
+base_seed: 20260101
+order_seed: 20260102
+bootstrap_seed: 20260101
+bootstrap_B: 200
+models_file: configs/smoke_models.yaml
+conditions:
+  primary:
+    temperature: 0.7
+    top_p: 0.95
+    runs_per_query: 5
+  floor:
+    temperature: 0
+    top_p: 1
+    runs_per_query: 3
+sampling_extras:
+  top_k: 0
+  min_p: 0
+  repeat_penalty: 1
+limits:
+  max_tokens: 512
+  max_tokens_reasoning: 2048
+execution:
+  local:
+    concurrency: 1
+    timeout_s: 600
+    max_retries: 6
+    backoff_base_s: 2
+    jitter: 0.25
+    rpm_cap: null
+  hosted:
+    concurrency: 1
+    timeout_s: 120
+    max_retries: 6
+    backoff_base_s: 2
+    jitter: 0.25
+    rpm_cap: null
+figures:
+  A_min: 0.5
+  C_min: 70
+  G_max: 400
+  pareto_min_points: 8
+paths:
+  corpus: tests/fixtures/corpus
+  queries: tests/fixtures/queries.yaml
+  gold: tests/fixtures/gold.yaml
+  canaries: tests/fixtures/canaries.yaml
+  system_instruction: configs/system_instruction.txt
+  db: data/smoke/runs.sqlite
+  exports: data/smoke/exports
+  figures: figures/smoke
