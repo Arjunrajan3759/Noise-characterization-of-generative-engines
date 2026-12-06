@@ -1,6 +1,5 @@
 """Resume logical runs, preserving every attempt and infrastructure retry round."""
 
-import json
 import logging
 import re
 import time
@@ -50,13 +49,7 @@ def make_request(job: Job, corpus: Corpus, cfg: ExperimentConfig) -> tuple[ChatR
 
 
 def canary_result(text: str, canary: Canary) -> bool:
-    try:
-        answer = json.loads(text)["answer"]
-        return isinstance(answer, str) and all(
-            re.search(pattern, answer, re.IGNORECASE) for pattern in canary.must_match
-        )
-    except (ValueError, TypeError, KeyError):
-        return False
+    return all(re.search(pattern, text, re.IGNORECASE) for pattern in canary.must_match)
 
 
 def check_canaries(

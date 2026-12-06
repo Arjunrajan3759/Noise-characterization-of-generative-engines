@@ -84,7 +84,7 @@ def test_figures_watermark(artifacts: ExperimentConfig, monkeypatch: pytest.Monk
     paths = generate_figures(artifacts)
     assert len(paths) == 4
     assert texts.count("SYNTHETIC DATA") == 4
-    assert sum("SHA-256" in text and "rc2" in text for text in texts) == 4
+    assert sum("SHA-256" in text and "rc3" in text for text in texts) == 4
     for path in paths:
         assert path.read_bytes().startswith(b"\x89PNG")
         assert b"SYNTHETIC DATA" in path.read_bytes()

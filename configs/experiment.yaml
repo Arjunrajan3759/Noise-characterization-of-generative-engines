@@ -1,4 +1,4 @@
-spec_version: 1.0.0-rc2
+spec_version: 1.0.0-rc3
 demo: false
 base_seed: 20260101
 order_seed: 20260102

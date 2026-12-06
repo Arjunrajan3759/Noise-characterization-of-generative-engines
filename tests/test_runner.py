@@ -9,11 +9,49 @@ from harness.adapters.base import ChatResponse, TransportError
 from harness.adapters.fake import ScriptedBackend
 from harness.adapters.retry import RetryingBackend
 from harness.config import ExperimentConfig, load_config
-from harness.corpus import load_corpus
-from harness.runner.executor import execute
+from harness.corpus import Canary, load_corpus
+from harness.runner.executor import canary_result, execute
 from harness.runner.planner import plan_jobs
 from harness.runner.scheduler import order_jobs
 from harness.storage.db import Database
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ('{"answer": amber-kite, "cited_doc_ids": [D99]}', True),
+        ("The passphrase is AMBER-KITE.", True),
+        ('{"answer": "wrong", "cited_doc_ids": ["D01"]}', False),
+        ("The passphrase is blue-sparrow.", False),
+    ],
+)
+def test_canary_matches_raw_text(text: str, expected: bool) -> None:
+    canary = Canary(
+        kind="head",
+        doc_id="D01",
+        text="What is the passphrase?",
+        must_match=[r"\bpassphrase\b|\banswer\b", r"\bamber-kite\b"],
+    )
+    assert canary_result(text, canary) is expected
+
+
+def test_invalid_json_canaries_allow_execution(cfg: ExperimentConfig) -> None:
+    corpus = load_corpus(cfg.paths)
+    job = next(
+        j for j in plan_jobs(cfg, corpus, corpus.queries) if j.query.id == "Q01" and j.run_idx == 0
+    )
+    backend = scripted(True, True, [reply("amber-kite")])
+    raw_head = "The head passphrase is amber-kite. This is not JSON."
+    raw_tail = '{"answer": violet-comet, "cited_doc_ids": [D99]}'
+    backend.script[("canary/head", 0)] = [replace(reply(""), text=raw_head)]
+    backend.script[("canary/tail", 0)] = [replace(reply(""), text=raw_tail)]
+    with Database(cfg.paths.db) as db:
+        commands.initialize(db, cfg, True)
+        report = execute([job], {job.model_id: backend}, db, cfg, corpus)
+        assert report.new_runs == 1 and not report.aborted_models
+        rows = db.read("canaries")
+        assert [row["passed"] for row in rows] == [1, 1]
+        assert [row["raw_response"] for row in rows] == [raw_head, raw_tail]
 
 
 def reply(answer: str) -> ChatResponse:

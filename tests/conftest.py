@@ -9,7 +9,7 @@ from harness.config import ExperimentConfig
 @pytest.fixture
 def config_data(tmp_path: Path) -> dict[str, Any]:
     return {
-        "spec_version": "1.0.0-rc2",
+        "spec_version": "1.0.0-rc3",
         "base_seed": 20260101,
         "order_seed": 20260102,
         "bootstrap_seed": 20260101,

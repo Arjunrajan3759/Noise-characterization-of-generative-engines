@@ -79,6 +79,15 @@ def unique(ids: list[str], label: str) -> None:
 
 def load_corpus(paths: Paths, strict: bool = False) -> Corpus:
     documents = load_documents(paths.corpus)
+    system = read_text(paths.system_instruction)
+    example_ids = [
+        doc.id for doc in documents if re.search(rf"\b{re.escape(doc.id)}\b", system, re.IGNORECASE)
+    ]
+    if example_ids:
+        raise ValueError(
+            "system instruction contains corpus document IDs as whole tokens: "
+            + ", ".join(example_ids)
+        )
     queries = [Query.model_validate(row) for row in yaml.safe_load(read_text(paths.queries))]
     gold_list = [Gold.model_validate(row) for row in yaml.safe_load(read_text(paths.gold))]
     canaries = [Canary.model_validate(row) for row in yaml.safe_load(read_text(paths.canaries))]
@@ -120,5 +129,5 @@ def load_corpus(paths: Paths, strict: bool = False) -> Corpus:
         sorted(queries, key=lambda q: q.id),
         gold,
         canaries,
-        read_text(paths.system_instruction),
+        system,
     )

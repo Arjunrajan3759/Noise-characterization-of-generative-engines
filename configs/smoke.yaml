@@ -1,7 +1,7 @@
 # SMOKE TEST ONLY: one real local model (Liquid) against the tiny FIXTURE corpus.
 # Purpose: check that the harness works end to end with a real model server.
 # Output from this config is NOT experimental data and must never be published as results.
-spec_version: 1.0.0-rc2
+spec_version: 1.0.0-rc3
 demo: false
 base_seed: 20260101
 order_seed: 20260102

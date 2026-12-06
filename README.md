@@ -2,11 +2,11 @@
 
 The harness measures how stable and how accurate a model's cited sources and answers are when the same query is run many times over a fixed, closed, fictional corpus that contains ambiguity. It is a proxy for generative-engine noise, not a measurement of real search-grounded engines.
 
-Status: spec 1.0.0-rc2, milestones M0 through M7 implemented; real data authoring and human admission gates remain outstanding.
+Status: spec 1.0.0-rc3, milestones M0 through M7 implemented; real data authoring and human admission gates remain outstanding.
 
 ## Authority
 
-The root [SPEC.md](SPEC.md), [ARCH.md](ARCH.md), and [AGENTS.md](AGENTS.md) (rc2) govern the implementation, including the spec-version guard. See [implementation decisions](docs/DECISIONS.md) and [spike records](docs/spike-results.md).
+The root [SPEC.md](SPEC.md) (rc3), [ARCH.md](ARCH.md), and [AGENTS.md](AGENTS.md) govern the implementation, including the spec-version guard. See [implementation decisions](docs/DECISIONS.md) and [spike records](docs/spike-results.md).
 
 ## Setup
 
@@ -84,6 +84,8 @@ Start an OpenAI-compatible server yourself (llama.cpp, Ollama, LM Studio, or a c
 For hosted services, set `api_key_env` to the name of an environment variable and set its value in the shell. Never place keys in YAML or tracked files. `.env.example` documents the NIM variable; `.env` is ignored and is not loaded automatically. Headers and keys are never logged. The author must define and commit the hosted roster before the first hosted run.
 
 Run readiness checks; the supplied real config deliberately reports the empty corpus, null hashes, and unavailable servers until the author configures them:
+
+The corpus validator and doctor reject whole-token corpus document IDs in the system instruction; examples must use placeholders. Canary facts are matched against the raw response text regardless of JSON validity or citations.
 
 ```text
 uv run harness doctor --config configs/experiment.yaml

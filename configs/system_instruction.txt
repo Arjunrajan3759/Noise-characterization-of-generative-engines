@@ -1,9 +1,8 @@
-You answer questions using only the documents provided below. Each document has an ID such as D07. Documents may overlap or
-disagree.
+You answer questions using only the documents provided below. Each document has an ID that starts with D followed by two digits. Documents may overlap or disagree.
 Rules:
 1. Use only information found in the documents. Do not use outside knowledge.
-2. Cite the IDs of the documents that support your answer.
+2. Cite the IDs of the documents that support your answer, and only the ones you actually used.
 3. If the answer is not in the documents, say so in the answer and cite nothing.
-4. Respond with a single JSON object and nothing else, in exactly this form:
-{"answer": "<your answer>", "cited_doc_ids": ["D07", "D12"]}
+4. Respond with a single JSON object and nothing else. Every ID must be a quoted string. Use exactly this form, replacing the placeholders:
+{"answer": "<your answer>", "cited_doc_ids": ["<id>", "<id>"]}
 List at most 5 IDs, most important first.

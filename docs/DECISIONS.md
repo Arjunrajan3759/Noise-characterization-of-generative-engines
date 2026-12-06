@@ -1,6 +1,6 @@
 # Implementation decisions
 
-The root `SPEC.md`, `ARCH.md`, and `AGENTS.md` (rc2) govern this implementation.
+The root `SPEC.md` (rc3), `ARCH.md`, and `AGENTS.md` govern this implementation.
 
 Configuration rejects unknown fields and requires all experiment settings explicitly. Optional model fields use only the defaults stated by ARCH (including send_extras by arm); unspecified runtime identity is recorded as unverified rather than guessed. Hardware discovery is best effort and reports null for unavailable probes.
 
@@ -17,3 +17,5 @@ Analysis retains every stored row but selects the highest retry round per logica
 The serial scheduler uses seeded per-model shuffles, hosted round-robin interleaving, and contiguous local-model batches. Probe-noise resumes the configured run grid and reports primary distinct parsed citation sets rather than creating a second undocumented sampling policy. The synthetic demo deliberately uses reduced runs and bootstrap draws; the real experiment config retains all locked Appendix A values.
 
 Paths are serialized with forward slashes before canonical config hashing, so identical relative YAML paths hash identically across operating systems. The planner detects seed collisions and refuses to execute rather than silently changing the locked derivation formula or reusing a seed. A server response that echoes the configured credential is refused before storage; metadata responses that echo it are treated as unavailable.
+
+For rc3, system-instruction examples use only placeholders. The corpus loader rejects any actual corpus ID delimited by word boundaries, case-insensitively, so canonicalizable variants cannot leak into the example; longer tokens and IDs absent from the corpus do not trigger this check. Doctor reports the same validation error through its existing corpus check. Canary acceptance applies every must_match regex to the complete raw response text, retaining case-insensitive matching and ignoring JSON structure and citations. The existing canary schema and stored raw text are unchanged. Earlier experiment rows remain intact; rc3 uses its own config and prompt-template hashes.
