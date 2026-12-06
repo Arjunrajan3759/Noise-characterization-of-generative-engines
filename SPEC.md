@@ -3,7 +3,7 @@
 Noise-characterization harness for LLM "generative engines".
 
 ```
-spec_version: 1.0.0-rc2
+spec_version: 1.0.0-rc3
 status: RELEASE CANDIDATE. All decisions are locked. Becomes 1.0.0 when the spec-freeze gate (section 11.2) passes.
 ```
 
@@ -53,13 +53,19 @@ It is a proxy for generative-engine noise. It is not a measurement of real searc
 3. Query last. This keeps the corpus as a stable prefix so prompt caching can reuse it.
 
 The instruction states: answer using only the provided documents; cite the supporting document IDs; if the answer is
-not in the documents, say so and cite nothing; return only the JSON object below.
+not in the documents, say so and cite nothing; return only the JSON object below, with every ID as a quoted string.
+The instruction text must not contain any ID that exists in the corpus (see 3.2).
 
 ### 3.2 Required output schema
 ```json
-{"answer": "<string>", "cited_doc_ids": ["D07", "D12"]}
+{"answer": "<string>", "cited_doc_ids": ["<id>", "<id>"]}
 ```
 `cited_doc_ids` is ordered by the model's own judgment of importance. 0 to 5 entries.
+
+**Locked:** the prompt must never show a real corpus ID as an example. A model that copies an example ID would produce a valid
+citation that looks identical to a genuine one, and would appear stable while measuring nothing. Examples use placeholders such as
+`<id>`; a copied placeholder is then classified `invalid_doc_id`. The corpus validator and `harness doctor` fail if the system
+instruction contains any corpus document ID as a whole token.
 
 ### 3.3 Output mode
 **Locked:** primary mode is **unconstrained** (the model is instructed to return JSON but decoding is not
@@ -141,6 +147,8 @@ with `base_seed = 20260101` (locked; also `order_seed = 20260102` and `bootstrap
   every run as an additional truncation signal.
   Canaries are defined in `gold/canaries.yaml`. The corpus validator checks that each canary fact appears only in its target
   document (the first document for head, the last for tail).
+  A canary **passes** if every `must_match` regex matches the model's raw response text, whether or not the response is valid JSON
+  and whatever it cites. Canaries test whether the model can see the fact, not whether it follows the output format.
 
 ### 5.5 Execution policy
 | Setting | Local arm | Hosted arm |
@@ -314,6 +322,7 @@ Then bump `spec_version` to `1.0.0` and create the git tag `spec-1.0.0`.
 | 2026-12-05 | 0.1.0-draft | Initial draft | |
 | 2026-12-05 | 1.0.0-rc1 | Locked all default decisions; split section 11 into freeze, corpus-acceptance, and admission gates; moved measured results to `docs/spike-results.md`; added head and tail canaries; fixed the calibration model's reporting status; clarified undefined cases in M1 and M2; added Appendix A | Author asked to finalize. Defaults accepted as written. Review found that results cannot live in a frozen spec, that S3 is a corpus check rather than a spec check, and that a single canary confounds truncation with model weakness |
 | 2026-12-05 | 1.0.0-rc2 | Fixed M3 so reasoning tokens are not double-counted; pinned formulas for M4, M5, M10, M12, M13; defined canary file; no change to measured quantities beyond M3 | Pre-implementation review found a double-counting risk and under-specified formulas that an implementer would otherwise guess |
+| 2026-12-06 | 1.0.0-rc3 | System-instruction example uses placeholders instead of corpus IDs, with a validator check; canary pass criterion ignores JSON validity | First real-model smoke test: the model copied the example IDs (D07, D12) across unrelated queries, and both canaries failed despite correct answers because the output was invalid JSON |
 
 ## 13. Publication commitments
 
